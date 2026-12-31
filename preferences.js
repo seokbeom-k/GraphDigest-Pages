@@ -4,7 +4,9 @@ function graphPreferences(papers,feedback){
  const key=p=>p.url.replace(/v\d+$/,'');
  const votes=new Map(feedback.filter(r=>r.vote===1||r.vote===-1).map(r=>[key(r.paper),r]));
  const n=votes.size,weight=!n?0:n<=10?.1:n<=30?.25:n<=100?.4:.5;
- if(!n)return {weight,order:ids=>ids.slice()};
+ const refs=new Map(feedback.filter(r=>r.reference===true&&!votes.has(key(r.paper))).map(r=>[key(r.paper),r]));
+ const refWeight=refs.size?.20:0;
+ if(!n&&!refs.size)return {weight,order:ids=>ids.slice()};
  const stop=new Set('the and for let graph graphs from with are this that then can any which have has show prove there every each theorem number result where such some given these two one all more most paper also our than vertex vertices edge edges set problem using only'.split(' '));
  function features(p){
   const f=new Map();
@@ -28,7 +30,7 @@ function graphPreferences(papers,feedback){
   }
   return f
  }
- const docs=new Map([...papers,...Array.from(votes.values(),v=>v.paper)].map(p=>[key(p),features(p)]));
+ const docs=new Map([...papers,...Array.from(votes.values(),v=>v.paper),...Array.from(refs.values(),r=>r.paper)].map(p=>[key(p),features(p)]));
  const counts=new Map();
  for(const d of docs.values())for(const t of d.keys())counts.set(t,(counts.get(t)||0)+1);
  for(const d of docs.values()){
@@ -39,19 +41,31 @@ function graphPreferences(papers,feedback){
   }
   for(const [t,v] of d)d.set(t,v/Math.sqrt(len))
  }
+ function similarity(p,id){
+  let dot=0;const ref=docs.get(id);
+  for(const [t,v] of docs.get(key(p)))dot+=v*(ref.get(t)||0);
+  return Math.min(1,dot)
+ }
  const affinity=p=>{
   if(votes.has(key(p)))return votes.get(key(p)).vote;
   let up=0,down=0;
   for(const [id,r] of votes){
-   let dot=0;const ref=docs.get(id);
-   for(const [t,v] of docs.get(key(p)))dot+=v*(ref.get(t)||0);
+   const dot=similarity(p,id);
    if(r.vote===1)up=Math.max(up,dot);else down=Math.max(down,dot)
   }
   return Math.tanh(3*(up-down));
  };
  const values=papers.map(affinity);
+ const related=papers.map(p=>{
+  if(votes.get(key(p))?.vote===-1)return 0;
+  let best=0;
+  for(const id of refs.keys()){
+   if(id!==key(p))best=Math.max(best,similarity(p,id));
+  }
+  return Math.tanh(3*best);
+ });
  return {weight,order(ids){
-  return ids.map((id,i)=>({id,score:(1-weight)*(1-i/Math.max(1,ids.length-1))+weight*(values[id]+1)/2}))
+  return ids.map((id,i)=>({id,score:(1-weight-refWeight)*(1-i/Math.max(1,ids.length-1))+weight*(values[id]+1)/2+refWeight*related[id]}))
    .sort((a,b)=>b.score-a.score).map(x=>x.id);
  }};
 }

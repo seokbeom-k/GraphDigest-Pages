@@ -78,6 +78,7 @@ function card(p,rank){
   button.setAttribute('aria-expanded',String(!abstract.hidden))
  };
  actions.append(button,link('PDF ↗',p.url.replace('/abs/','/pdf/')),link('Source ↗',p.url));
+ if(owner&&!referenceError)actions.append(refControl(p));
  body.append(meta,title,make('div','authors',p.authors.join(', ')),actions,abstract,rateButtons(p));
  item.append(make('div','rank',String(rank).padStart(2,'0')),body);
  return item
@@ -85,19 +86,24 @@ function card(p,rank){
 const all={id:'all',name:'All papers',order:papers.map((_,i)=>i)};
 function render(){
  const id=location.hash.slice(1),bookmarks=id==='saved',rated=id==='rated';
+ const library=id==='references';
+ refPanel.hidden=!library;
+ $('source').hidden=library;
+ refButton.setAttribute('aria-pressed',String(library));
  $('rated').setAttribute('aria-pressed',String(rated));
  const topic=topics.find(t=>t.id===id)||all;
  $('saved').setAttribute('aria-pressed',String(bookmarks));
  $('topics').replaceChildren();
  for(const t of [all,...topics]){
-  const active=!bookmarks&&!rated&&t.id===topic.id;
+  const active=!library&&!bookmarks&&!rated&&t.id===topic.id;
   const a=make('a','row'+(active?' active':''),t.name);
   if(active)a.setAttribute('aria-current','page');
   a.href='#'+t.id;a.append(make('span','',t.order.length));$('topics').append(a);
  }
+ if(library){referenceView();return}
  $('title').textContent=bookmarks?(owner?'Saved papers':'Saved on this device'):rated?'Rated papers':topic.name;
  const list=bookmarks?savedRows():rated?Object.values(ratings).filter(r=>r.vote).map(r=>r.paper).reverse():
-  graphPreferences(papers,Object.values(ratings)).order(topic.order).map(i=>papers[i]);
+  graphPreferences(papers,signals()).order(topic.order).map(i=>papers[i]);
  const term=$('search').value.trim().toLowerCase(),source=$('source').value;
  const results=document.createDocumentFragment();let count=0;
  list.forEach((p,i)=>{
@@ -115,4 +121,4 @@ $('source').onchange=render;
 let timer;
 $('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(render,150)};
 $('rated').onclick=()=>location.hash=location.hash==='#rated'?'all':'rated';
-refreshCounts();render();initFeedback();
+initReferences();refreshCounts();render();initFeedback();

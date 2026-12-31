@@ -81,3 +81,15 @@ footer.wrap{padding:24px 0;border-top:1px solid var(--line);color:var(--sub);fon
 .vote[aria-pressed=true],#rated[aria-pressed=true]{color:white;background:#006c5e;border-color:#006c5e}
 .vote:last-child[aria-pressed=true]{background:#8b3a32;border-color:#8b3a32}
 @media(max-width:500px){.votes{gap:6px}.vote{font-size:12px;padding:6px}.prefbar{font-size:12px}}
+.refeditor{color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(560px,94vw);padding:24px}
+.refeditor::backdrop{background:#102d3799}
+.refeditor label{display:block;font-weight:600;margin:14px 0 5px}
+.refeditor input,.refeditor textarea{display:block;padding:10px;width:100%;background:#f7faf9;border:1px solid #afc6c4;border-radius:6px;font:400 16px/1.4 system-ui;color:var(--ink);margin-top:4px;cursor:text}
+.refeditor input:focus{outline:2px solid var(--green)}
+.refeditor .links{justify-content:flex-end}
+.refpanel{color:var(--sub);margin-bottom:20px}
+.primary,#references[aria-pressed=true]{background:#006c5e;color:white;border-radius:7px;padding:8px 14px;font-weight:600}
+.primary:hover{color:white}
+.links{flex-wrap:wrap}
+.links .reference-button{margin-left:auto;font-size:12px}
+#source[hidden]{display:none}

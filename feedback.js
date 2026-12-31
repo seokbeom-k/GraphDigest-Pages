@@ -70,8 +70,8 @@ async function loadRemote(){
   for(const r of data)if(/^https:\/\/(?:www\.)?(arxiv\.org|hexagonmath\.org)\/abs\//.test(r.paper.url))loaded[r.paper_id]=r;
   if(data.length<500)break
  }
- ratings=loaded;owner=true;refreshCounts();render();
- feedbackNotice('Private sync on. Only ratings affect your next digest.');
+ ratings=loaded;owner=true;await fetchReferences();refreshCounts();render();
+ feedbackNotice('Private sync on. Ratings and references guide your next digest.');
  $('connect').textContent='Sign out';
  const local=readLocal();
  const pending=Object.values(local).filter(r=>!loaded[r.paper_id]&&(r.vote||r.saved));
@@ -119,4 +119,123 @@ async function initFeedback(){
   }
   await loadRemote();
  }catch{feedbackNotice('Private sync unavailable. This browser is in local mode.')}
+}
+
+// References are owner-only. Never store reference records in public assets or browser storage.
+let references=[],referenceBusy=false,referenceError=false;
+let refButton,refPanel,editor,refForm;
+function initReferences(){
+refButton=make('button','','References');
+refButton.id='references';
+refButton.onclick=()=>location.hash=location.hash==='#references'?'all':'references';
+$('rated').after(refButton);
+refPanel=make('div','refpanel');
+refPanel.hidden=true;
+$('papers').before(refPanel);
+ initEditor();
+}
+async function fetchReferences(){
+ const {data,error}=await client.from('gd_references').select('id,paper').order('added_at',{ascending:false}).order('id');
+ if(error){referenceError=true;return}
+ referenceError=false;
+ references=data;
+ refButton.textContent='References '+references.length
+}
+const refKey=url=>url.replace(/v\d+$/,'');
+function matchingRef(p){return references.find(r=>refKey(r.paper.url)===refKey(p.url))}
+function signals(){
+ return [...Object.values(ratings),...references.map(r=>({paper:r.paper,vote:0,reference:true}))]
+}
+async function writeReference(p,id=null){
+ if(!owner||referenceBusy)return false;
+ referenceBusy=true;
+ try{
+  const db=client.from('gd_references');
+  const op=!p?db.delete().eq('id',id):id?db.update({paper:p}).eq('id',id):db.insert({paper:p});
+  const {error}=await op.select('id').single();
+  if(error)throw error;
+  await fetchReferences();
+  feedbackNotice(referenceError?'Saved. Reload to refresh the list.':'Private references updated. Your next digest will use this list.');
+  return true
+ }catch(err){
+  alert(err.code==='23505'?'This paper is already in References.':'Could not save this change. Please sign in again or try later.');
+  return false
+ }finally{referenceBusy=false}
+}
+function refControl(p){
+ const btn=make('button','vote reference-button');
+ function sync(){
+  btn.textContent=matchingRef(p)?'In references ✓':'+ Reference';
+ }
+ sync();
+ btn.onclick=async()=>{
+  if(matchingRef(p)){location.hash='references';return}
+  btn.disabled=true;
+  await writeReference(p);btn.disabled=false;sync()
+ };
+ return btn
+}
+function initEditor(){
+editor=make('dialog','refeditor');
+editor.innerHTML='<form><h2>Reference paper</h2><label>Title<input name="title" required maxlength="1500"></label><label>Authors (optional, separate with semicolons)<input name="authors" maxlength="2000"></label><label>arXiv ID, DOI or HTTPS link (optional)<input name="url" maxlength="1000" placeholder="2606.29336"></label><label>Abstract (optional)<textarea name="abstract" rows="6" maxlength="30000"></textarea></label><small>Title and abstract guide recommendations. These details stay private.</small><div class="links"><button type="button">Cancel</button><button class="primary" type="submit">Save reference</button></div></form>';
+document.body.append(editor);
+refForm=editor.querySelector('form');
+editor.querySelector('button').onclick=()=>editor.close();
+}
+function editReference(r){
+ const old=r?.paper;
+ const fields=refForm.elements;
+ fields.namedItem('title').value=old?.title||'';
+ fields.namedItem('authors').value=old?.authors.join('; ')||'';
+ fields.namedItem('abstract').value=old?.abstract||'';
+ fields.namedItem('url').value=old?.url.startsWith('https:')?old.url:'';
+ refForm.onsubmit=async event=>{
+  event.preventDefault();
+  const p=Object.fromEntries(new FormData(refForm));
+  for(const k in p)p[k]=p[k].trim();
+  if(!p.title)return alert('Please enter the paper title.');
+  p.authors=p.authors.split(';').map(a=>a.trim()).filter(Boolean);
+  if(/^(?:arxiv:)?\d{4}\.\d{4,5}(?:v\d+)?$/i.test(p.url))p.url='https://arxiv.org/abs/'+p.url.replace(/^arxiv:/i,'');
+  if(/^10\.\d{4,9}\//.test(p.url))p.url='https://doi.org/'+p.url;
+  if(p.url){
+   let u;
+   try{u=new URL(p.url)}catch{return alert('Enter a valid HTTPS URL, DOI or arXiv ID.')}
+   if(u.protocol!=='https:'||u.username||u.password)return alert('Only HTTPS links without credentials are allowed.');
+   if(/^(www\.)?(arxiv\.org|hexagonmath\.org)$/.test(u.hostname)){
+    u.hostname=u.hostname.replace(/^www\./,'');u.pathname=u.pathname.replace(/^\/pdf\//,'/abs/').replace(/\.pdf$/,'');u.search='';u.hash=''
+   }
+   p.source=u.hostname;p.url=u.href
+  }else{p.url=old?.url.startsWith('urn:')?old.url:'urn:uuid:'+crypto.randomUUID();p.source='Manual entry'}
+  if(await writeReference(p,r?.id)){editor.close();$('search').value='';render()}
+ };
+ editor.showModal()
+}
+function referenceView(){
+ refPanel.replaceChildren();$('papers').replaceChildren();
+ $('title').textContent='Reference papers';$('count').textContent='';
+ if(!owner||referenceError){
+  refPanel.append(make('p','',referenceError?'Could not load your list. Reload to retry.':'Sign in with the owner’s GitHub account to manage this private list.'));
+  return
+ }
+ const btn=make('button','primary','+ Add paper');btn.onclick=()=>editReference();
+ refPanel.append(btn,make('p','','Add a paper here or choose + Reference on a reading list. Similar titles and abstracts receive a boost.'));
+ const term=$('search').value.trim().toLowerCase();
+ const rows=references.filter(({paper:p})=>[p.title,p.abstract,...p.authors].join(' ').toLowerCase().includes(term));
+ $('count').textContent=rows.length+' '+(rows.length===1?'paper':'papers');
+ for(const r of rows){
+  const p=r.paper,item=make('article'),body=make('div','content'),h=make('h3');
+  math(h,p.title,p);body.append(h,make('div','authors',p.authors.join(', ')));
+  const actions=make('div','links'),edit=make('button','','Edit'),remove=make('button','','Remove');
+  edit.onclick=()=>editReference(r);
+  remove.onclick=async()=>{
+   if(confirm('Remove this paper from your recommendations? Your ratings and bookmarks will stay unchanged.')&&await writeReference(null,r.id))render()
+  };
+  if(p.abstract){
+   const abs=make('div','abstract'),toggle=make('button','','Abstract +');abs.hidden=true;
+   toggle.onclick=()=>{if(!abs.childNodes.length)math(abs,p.abstract,p);abs.hidden=!abs.hidden;toggle.textContent=abs.hidden?'Abstract +':'Abstract −'};
+   actions.append(toggle);body.append(abs)
+  }
+  if(p.url.startsWith('https://'))actions.append(link('Source ↗',p.url));
+  actions.append(edit,remove);body.append(actions);item.append(body);$('papers').append(item)
+ }
 }
