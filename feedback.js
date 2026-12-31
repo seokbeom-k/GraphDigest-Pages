@@ -224,8 +224,8 @@ function referenceView(){
   return
  }
  refPanel.append(importPanel());
- const term=$('search').value.trim().toLowerCase();
- const rows=references.filter(({paper:p})=>[p.title,p.abstract,...p.authors].join(' ').toLowerCase().includes(term));
+ const term=searchKey($('search').value.trim());
+ const rows=references.filter(({paper:p})=>matchesPaper(p,term));
  $('count').textContent=rows.length+' '+(rows.length===1?'paper':'papers');
  for(const r of rows){
   const p=r.paper,item=make('article'),body=make('div','content'),h=make('h3');

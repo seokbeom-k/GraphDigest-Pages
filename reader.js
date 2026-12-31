@@ -105,11 +105,11 @@ function render(){
  $('title').textContent=bookmarks?(owner?'Saved papers':'Saved on this device'):rated?'Rated papers':topic.name;
  const list=bookmarks?savedRows():rated?Object.values(ratings).filter(r=>r.vote).map(r=>r.paper).reverse():
   graphPreferences(papers,signals()).order(topic.order).map(i=>papers[i]);
- const term=$('search').value.trim().toLowerCase(),source=$('source').value;
+ const term=searchKey($('search').value.trim()),source=$('source').value;
  const results=document.createDocumentFragment();let count=0;
  list.forEach((p,i)=>{
   if(source&&p.source!==source)return;
-  if(term&&![p.title,p.abstract,...p.authors].join(' ').toLowerCase().includes(term))return;
+  if(!matchesPaper(p,term))return;
   results.append(card(p,i+1));count++;
  });
  $('count').textContent=count+(count===1?' paper':' papers');

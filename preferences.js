@@ -13,6 +13,15 @@ function cleanPaper(p){
  if(Array.isArray(p.authors))p.authors=p.authors.map(texText);
  return p;
 }
+// Fold accents for search only. Keep the original spelling for display.
+const latinSearchForms={ł:'l',ø:'o',đ:'d',ð:'d',þ:'th',æ:'ae',œ:'oe',ß:'ss',ı:'i',ħ:'h',ŋ:'n',ŧ:'t'};
+function searchKey(text){
+ return texText(text).toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
+  .replace(/[łøđðþæœßıħŋŧ]/gu,ch=>latinSearchForms[ch]);
+}
+function matchesPaper(p,term){
+ return !term || searchKey([p.title,p.abstract,...p.authors].join(' ')).includes(term);
+}
 // Same deterministic model in the browser and in the private mail job.
 function graphPreferences(papers,feedback){
  const key=p=>p.url.replace(/v\d+$/,'');
