@@ -1,0 +1,1 @@
+window.editions=["daily-2026-12-31.html"];
