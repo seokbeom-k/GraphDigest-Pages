@@ -104,3 +104,8 @@ footer.wrap{padding:24px 0;border-top:1px solid var(--line);color:var(--sub);fon
 .import-paper button[type=button]{color:var(--green);font-weight:600;text-decoration:underline}
 .import-paper button:disabled{opacity:.6;cursor:progress}
 @media(max-width:560px){.import-line{flex-direction:column}.import-paper{padding:14px}}
+
+.ai-notes{padding:14px 18px;margin:15px 0;background:#f1f8f6;color:#183b39;border-left:3px solid #288672;border-radius:0 9px 9px 0;font:15px/1.62 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow-wrap:anywhere;overflow-x:auto}
+.ai-notes small{display:block;color:#126756;font-size:11px;font-weight:700;letter-spacing:.08em;margin-bottom:5px}
+.ai-why{margin-top:8px;color:#385854;font-size:14px}
+.ai-why strong{color:#125c50}

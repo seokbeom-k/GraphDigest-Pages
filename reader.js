@@ -52,7 +52,20 @@ try{
   storeLocal()
  }
 }catch{}
-function card(p,rank){
+const privateNotes=new Map();
+async function fetchAINotes(){
+ if(!owner)return;
+ try{
+  for(let i=0;i<papers.length;i+=30){
+   const urls=papers.slice(i,i+30).map(p=>p.url);
+   const {data,error}=await client.from('gd_ai_notes').select('url,title,summary,relevance,score').in('url',urls);
+   if(error||!owner)break;
+   for(const note of data)privateNotes.set(note.url,note);
+  }
+ }catch{}
+ if(owner&&privateNotes.size)render();
+}
+function card(p,rank,connection){
  const item=make('article'),body=make('div','content'),meta=make('div','meta');
  const mark=make('button','mark');
  function setMark(){
@@ -80,7 +93,20 @@ function card(p,rank){
  };
  actions.append(button,link('PDF ↗',p.url.replace('/abs/','/pdf/')),link('Source ↗',p.url));
  if(owner&&!referenceError)actions.append(refControl(p));
- body.append(meta,title,make('div','authors',p.authors.join(', ')),actions,abstract,rateButtons(p));
+ body.append(meta,title,make('div','authors',p.authors.join(', ')));
+ const ai=owner&&privateNotes.get(p.url);
+ if(ai&&ai.title===p.title&&ai.summary.startsWith('This paper ')){
+  const panel=make('section','ai-notes');
+  panel.append(make('small','','AI SUMMARY · BASED ON THE ABSTRACT'));
+  const summary=make('div');math(summary,ai.summary,p);panel.append(summary);
+  const reason=make('div','ai-why');reason.append(make('strong','','Why read it  '));math(reason,ai.relevance,p);panel.append(reason);
+  if(connection){
+   const related=make('div','ai-why');related.append(make('strong','','Related '+connection.kind+' · '));
+   math(related,connection.title,p);panel.append(related)
+  }
+  body.append(panel)
+ }
+ body.append(actions,abstract,rateButtons(p));
  item.append(make('div','rank',String(rank).padStart(2,'0')),body);
  return item
 }
@@ -103,14 +129,20 @@ function render(){
  }
  if(library){referenceView();return}
  $('title').textContent=bookmarks?(owner?'Saved papers':'Saved on this device'):rated?'Rated papers':topic.name;
+ const ranked=papers.map(p=>{
+  const ai=owner&&privateNotes.get(p.url);
+  return ai&&ai.title===p.title&&ai.summary.startsWith('This paper ')?{...p,ai}:p;
+ });
+ const model=graphPreferences(ranked,signals());
+ const connections=new Map(papers.map((p,i)=>[p.url,model.connections?.[i]]));
  const list=bookmarks?savedRows():rated?Object.values(ratings).filter(r=>r.vote).map(r=>r.paper).reverse():
-  graphPreferences(papers,signals()).order(topic.order).map(i=>papers[i]);
+  model.order(topic.order).map(i=>papers[i]);
  const term=searchKey($('search').value.trim()),source=$('source').value;
  const results=document.createDocumentFragment();let count=0;
  list.forEach((p,i)=>{
   if(source&&p.source!==source)return;
   if(!matchesPaper(p,term))return;
-  results.append(card(p,i+1));count++;
+  results.append(card(p,i+1,connections.get(p.url)));count++;
  });
  $('count').textContent=count+(count===1?' paper':' papers');
  if(!count)results.append(make('p','',rated&&!list.length?'Rate any paper to see it here. Unrated papers stay neutral.':bookmarks&&!list.length?'Use the bookmark icon to save papers in this browser.':'No matches. Try a different search or source.'));

@@ -29,7 +29,8 @@ function graphPreferences(papers,feedback){
  const n=votes.size,weight=!n?0:n<=10?.1:n<=30?.25:n<=100?.4:.5;
  const refs=new Map(feedback.filter(r=>r.reference===true&&!votes.has(key(r.paper))).map(r=>[key(r.paper),r]));
  const refWeight=refs.size?.20:0;
- if(!n&&!refs.size)return {weight,order:ids=>ids.slice()};
+ const hasAI=papers.some(p=>p.ai&&Number.isInteger(p.ai.score));
+ if(!n&&!refs.size&&!hasAI)return {weight,connections:papers.map(()=>null),order:ids=>ids.slice()};
  const stop=new Set('the and for let graph graphs from with are this that then can any which have has show prove there every each theorem number result where such some given these two one all more most paper also our than vertex vertices edge edges set problem using only'.split(' '));
  function features(p){
   const f=new Map();
@@ -87,15 +88,31 @@ function graphPreferences(papers,feedback){
   }
   return Math.tanh(3*best);
  });
- return {weight,order(ids){
-  return ids.map((id,i)=>({id,score:(1-weight-refWeight)*(1-i/Math.max(1,ids.length-1))+weight*(values[id]+1)/2+refWeight*related[id]}))
+ const connections=papers.map(p=>{
+  const id=key(p);if(votes.get(id)?.vote===-1)return null;
+  let best=.22,hit=null;
+  for(const [other,r] of [...refs,...votes]){
+   if(id===other||r.vote===-1)continue;
+   const score=similarity(p,other);
+   if(score>best){best=score;hit={title:r.paper.title,kind:r.reference?'reference':'liked paper'}}
+  }
+  return hit;
+ });
+ return {weight,connections,order(ids){
+  return ids.map((id,i)=>{
+   const p=papers[id],baseline=1-i/Math.max(1,ids.length-1);
+   const fit=p.ai&&Number.isInteger(p.ai.score) ? .48*baseline+.52*p.ai.score/100 : baseline;
+   const score=(1-weight-refWeight)*fit+weight*(values[id]+1)/2+refWeight*related[id];
+   return {id,score:hasAI&&votes.get(key(p))?.vote===-1?score-1:score}
+  })
    .sort((a,b)=>b.score-a.score).map(x=>x.id);
  }};
 }
 if(typeof module!=='undefined'&&module.exports){
  module.exports=graphPreferences;
  if(require.main===module){
-  const {papers,feedback}=JSON.parse(require('fs').readFileSync(0,'utf8'));
-  process.stdout.write(JSON.stringify(graphPreferences(papers,feedback).order(papers.map((_,i)=>i))));
+  const {papers,feedback,details}=JSON.parse(require('fs').readFileSync(0,'utf8'));
+  const model=graphPreferences(papers,feedback),order=model.order(papers.map((_,i)=>i));
+  process.stdout.write(JSON.stringify(details?{order,connections:model.connections}:order));
  }
 }

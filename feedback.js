@@ -74,7 +74,7 @@ async function loadRemote(){
   for(const r of data)if(/^https:\/\/(?:www\.)?(arxiv\.org|hexagonmath\.org)\/abs\//.test(r.paper.url)){cleanPaper(r.paper);loaded[r.paper_id]=r;}
   if(data.length<500)break
  }
- ratings=loaded;owner=true;await fetchReferences();refreshCounts();render();
+ ratings=loaded;owner=true;await fetchReferences();refreshCounts();render();void fetchAINotes();
  feedbackNotice('Private sync on. Ratings and references guide your next digest.');
  $('connect').textContent='Sign out';
  const local=readLocal();
