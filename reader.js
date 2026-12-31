@@ -44,23 +44,27 @@ function math(el,str,p){
 function link(text,url){
  const a=make('a','',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a
 }
-let saved={};
-try{saved=JSON.parse(localStorage.getItem('gd.saved.v1')||'{}')}catch{}
-function saveCount(){$('saved').querySelector('span').textContent=Object.keys(saved).length}
+try{
+ if(!localStorage.getItem(cacheName)){
+  for(const p of Object.values(JSON.parse(localStorage.getItem('gd.saved.v1')||'{}')))
+   ratings[paperId(p)]={...row(p),saved:true};
+  storeLocal()
+ }
+}catch{}
 function card(p,rank){
  const item=make('article'),body=make('div','content'),meta=make('div','meta');
  const mark=make('button','mark');
  function setMark(){
-  const active=!!saved[p.url];
+  const active=row(p).saved;
   mark.setAttribute('aria-pressed',String(active));
-  mark.title=active?'Remove from saved':'Save on this device';
+  mark.title=active?'Remove from saved':owner?'Save privately':'Save on this device';
   mark.setAttribute('aria-label',mark.title+' · '+p.title);
   mark.innerHTML='<svg width="18" height="20" viewBox="0 0 18 20" stroke="currentColor" stroke-width="1.6" fill="'+(active?'currentColor':'none')+'"><path d="M3 2H15V18L9 14L3 18Z"/></svg>';
  }
- mark.onclick=()=>{
-  if(saved[p.url])delete saved[p.url];else saved[p.url]=p;
-  try{localStorage.setItem('gd.saved.v1',JSON.stringify(saved))}catch{mark.title='Saved for this session only'}
-  setMark();saveCount();if(location.hash==='#saved')render()
+ mark.onclick=async()=>{
+  if(await updatePaper(p,{saved:!row(p).saved})){
+   setMark();if(location.hash==='#saved')render()
+  }
  };
  setMark();
  meta.append(make('b',p.source,p.source),make('span','','v'+p.v),mark);
@@ -74,24 +78,26 @@ function card(p,rank){
   button.setAttribute('aria-expanded',String(!abstract.hidden))
  };
  actions.append(button,link('PDF ↗',p.url.replace('/abs/','/pdf/')),link('Source ↗',p.url));
- body.append(meta,title,make('div','authors',p.authors.join(', ')),actions,abstract);
+ body.append(meta,title,make('div','authors',p.authors.join(', ')),actions,abstract,rateButtons(p));
  item.append(make('div','rank',String(rank).padStart(2,'0')),body);
  return item
 }
 const all={id:'all',name:'All papers',order:papers.map((_,i)=>i)};
 function render(){
- const id=location.hash.slice(1),bookmarks=id==='saved';
+ const id=location.hash.slice(1),bookmarks=id==='saved',rated=id==='rated';
+ $('rated').setAttribute('aria-pressed',String(rated));
  const topic=topics.find(t=>t.id===id)||all;
  $('saved').setAttribute('aria-pressed',String(bookmarks));
  $('topics').replaceChildren();
  for(const t of [all,...topics]){
-  const active=!bookmarks&&t.id===topic.id;
+  const active=!bookmarks&&!rated&&t.id===topic.id;
   const a=make('a','row'+(active?' active':''),t.name);
   if(active)a.setAttribute('aria-current','page');
   a.href='#'+t.id;a.append(make('span','',t.order.length));$('topics').append(a);
  }
- $('title').textContent=bookmarks?'Saved on this device':topic.name;
- const list=bookmarks?Object.values(saved).reverse():topic.order.map(i=>papers[i]);
+ $('title').textContent=bookmarks?(owner?'Saved papers':'Saved on this device'):rated?'Rated papers':topic.name;
+ const list=bookmarks?savedRows():rated?Object.values(ratings).filter(r=>r.vote).map(r=>r.paper).reverse():
+  graphPreferences(papers,Object.values(ratings)).order(topic.order).map(i=>papers[i]);
  const term=$('search').value.trim().toLowerCase(),source=$('source').value;
  const results=document.createDocumentFragment();let count=0;
  list.forEach((p,i)=>{
@@ -100,7 +106,7 @@ function render(){
   results.append(card(p,i+1));count++;
  });
  $('count').textContent=count+(count===1?' paper':' papers');
- if(!count)results.append(make('p','',bookmarks&&!list.length?'Use the bookmark icon to save papers in this browser.':'No matches. Try a different search or source.'));
+ if(!count)results.append(make('p','',rated&&!list.length?'Rate any paper to see it here. Unrated papers stay neutral.':bookmarks&&!list.length?'Use the bookmark icon to save papers in this browser.':'No matches. Try a different search or source.'));
  $('papers').replaceChildren(results);
 }
 $('saved').onclick=()=>location.hash=location.hash==='#saved'?'all':'saved';
@@ -108,4 +114,5 @@ window.addEventListener('hashchange',()=>{$('search').value='';$('source').value
 $('source').onchange=render;
 let timer;
 $('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(render,150)};
-saveCount();render();
+$('rated').onclick=()=>location.hash=location.hash==='#rated'?'all':'rated';
+refreshCounts();render();initFeedback();

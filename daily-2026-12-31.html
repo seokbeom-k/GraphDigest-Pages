@@ -7,10 +7,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GraphDigest · 31 Dec 2026</title>
 <link rel="stylesheet" href="katex/katex.min.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <script defer src="katex/katex.min.js"></script>
 <script defer src="archive.js"></script>
-<script defer src="reader.js"></script>
+<script defer src="supabase.js"></script>
+<script defer src="preferences.js?v=2"></script>
+<script defer src="feedback.js?v=2"></script>
+<script defer src="reader.js?v=2"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -26,6 +29,9 @@
 <section>
 <div class="tools"><label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="search" type="search" placeholder="Search titles, authors or abstracts" aria-label="Search papers"></label>
 <select id="source" aria-label="Filter by source"><option value="">All sources</option><option>arXiv</option><option>Hexagon</option></select></div>
+<div class="prefbar"><button id="rated" aria-pressed="false">Rated <span>0</span></button>
+<span id="feedback-status" role="status">Optional ratings personalize this browser only. Click again to undo.</span>
+<button id="merge" hidden>Import local choices</button><button id="connect" hidden>Sign in with GitHub</button></div>
 <div class="listing"><h2 id="title"></h2><span id="count" aria-live="polite"></span></div>
 <div id="papers"></div>
 </section>
