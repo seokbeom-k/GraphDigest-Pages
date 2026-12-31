@@ -15,11 +15,11 @@
 <script defer src="preferences.js?v=7"></script>
 <script defer src="feedback.js?v=8"></script>
 <script defer src="reader.js?v=7"></script>
-</head>
+<style>.guideLink{color:var(--green);white-space:nowrap}@media(max-width:560px){header .bar{height:auto;display:grid;gap:10px;padding:13px 0}header nav{width:92vw;justify-content:space-between;gap:5px}}</style></head>
 <body spellcheck="false">
 <header><div class="wrap bar">
 <a class="brand" href="./"><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><path d="M6 13 25 5 34 26 14 35 6 13 34 26M14 35 25 5" stroke="currentColor" fill="none" stroke-width="2"/><g fill="currentColor"><circle cx="6" cy="13" r="5"/><circle cx="25" cy="5" r="5"/><circle cx="14" cy="35" r="5"/><circle cx="34" cy="26" r="5"/></g></svg>GraphDigest</a>
-<nav><button id="saved" aria-pressed="false">Saved <span>0</span></button><label class="archive">Archive &nbsp;⌄<select id="archive" aria-label="Browse previous editions"></select></label></nav>
+<nav><a class="guideLink" href="guide.html" target="_blank" rel="noopener noreferrer">Guide · 사용법</a><button id="saved" aria-pressed="false">Saved <span>0</span></button><label class="archive">Archive &nbsp;⌄<select id="archive" aria-label="Browse previous editions"></select></label></nav>
 </div></header>
 <div class="hero"><div class="wrap banner">
 <svg id="graph" viewBox="0 0 520 246" aria-hidden="true"></svg>
