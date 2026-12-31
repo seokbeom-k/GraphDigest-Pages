@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const {date,kind,papers,topics}=JSON.parse($('data').textContent);
+papers.forEach(cleanPaper);
 const make=(tag,cls='',text='')=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;return x};
 const format=(d)=>new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',day:'numeric',timeZone:'UTC'});
 const label=kind==='weekly'?'Weekly':'Daily';

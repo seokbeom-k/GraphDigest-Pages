@@ -2,7 +2,11 @@
 const paperId=p=>p.url.replace(/v\d+$/,'');
 const cacheName='gd.feedback.v2';
 function readLocal(){
- try{return JSON.parse(localStorage.getItem(cacheName)||'{}')}catch{return {}}
+ try{
+  const rows=JSON.parse(localStorage.getItem(cacheName)||'{}');
+  for(const row of Object.values(rows))cleanPaper(row.paper);
+  return rows
+ }catch{return {}}
 }
 let ratings=readLocal(),client=null,owner=false,activeSync=false;
 function feedbackNotice(text){$('feedback-status').textContent=text}
@@ -67,7 +71,7 @@ async function loadRemote(){
  for(let i=0;;i+=500){
   const {data,error}=await client.from('gd_preferences').select('paper_id,paper,vote,saved').order('paper_id').range(i,i+499);
   if(error)throw error;
-  for(const r of data)if(/^https:\/\/(?:www\.)?(arxiv\.org|hexagonmath\.org)\/abs\//.test(r.paper.url))loaded[r.paper_id]=r;
+  for(const r of data)if(/^https:\/\/(?:www\.)?(arxiv\.org|hexagonmath\.org)\/abs\//.test(r.paper.url)){cleanPaper(r.paper);loaded[r.paper_id]=r;}
   if(data.length<500)break
  }
  ratings=loaded;owner=true;await fetchReferences();refreshCounts();render();
@@ -138,6 +142,7 @@ async function fetchReferences(){
  const {data,error}=await client.from('gd_references').select('id,paper').order('added_at',{ascending:false}).order('id');
  if(error){referenceError=true;return}
  referenceError=false;
+ for(const row of data)cleanPaper(row.paper);
  references=data;
  refButton.textContent='References '+references.length
 }
@@ -195,6 +200,7 @@ function editReference(r){
   for(const k in p)p[k]=p[k].trim();
   if(!p.title)return alert('Please enter the paper title.');
   p.authors=p.authors.split(';').map(a=>a.trim()).filter(Boolean);
+  cleanPaper(p);
   if(/^(?:arxiv:)?\d{4}\.\d{4,5}(?:v\d+)?$/i.test(p.url))p.url='https://arxiv.org/abs/'+p.url.replace(/^arxiv:/i,'');
   if(/^10\.\d{4,9}\//.test(p.url))p.url='https://doi.org/'+p.url;
   if(p.url){
@@ -267,7 +273,7 @@ function importPanel(){
    if(!data?.paper){
     show(data?.error==='invalid'?'Check the link or paste the DOI.':'Could not identify the paper. Paste its DOI or add it manually.');return
    }
-   const p=data.paper;
+   const p=cleanPaper(data.paper);
    const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
    const duplicate=matchingRef(p)||references.find(r=>norm(r.paper.title)===norm(p.title));
    if(duplicate){show('Already in References: '+duplicate.paper.title,duplicate);return}

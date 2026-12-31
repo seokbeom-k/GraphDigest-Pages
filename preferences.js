@@ -1,4 +1,18 @@
 'use strict';
+// Keep text accents in sync with formulas.tex_text. Math belongs to KaTeX.
+function texText(text){
+ if(!text || !text.includes('\\'))return text;
+ const marks={"'": "\u0301", "~": "\u0303", "^": "\u0302", "\"": "\u0308", "H": "\u030b", "c": "\u0327", "k": "\u0328", "u": "\u0306", "v": "\u030c", "r": "\u030a", "=": "\u0304", ".": "\u0307", "b": "\u0331", "d": "\u0323", "`": "\u0300"};
+ return text.split(/((?<!\\)\$\$[\s\S]+?\$\$|(?<!\\)\$(?:\\\$|[^$])+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g).map((part,i)=>i%2?part:
+  part.replace(/\{(\\([Hckuvrbd](?![a-zA-Z])|['~^"=.`]) *(?:\{([A-Za-z]|\\[ij])\}|([A-Za-z]|\\[ij](?![a-zA-Z]))))\}|\\([Hckuvrbd](?![a-zA-Z])|['~^"=.`]) *(?:\{([A-Za-z]|\\[ij])\}|([A-Za-z]|\\[ij](?![a-zA-Z])))/g,(_,group,a,b,c,d,e,f)=>
+   ((b||c||e||f).slice(-1)+marks[a||d]).normalize('NFC'))).join('');
+}
+function cleanPaper(p){
+ p.title=texText(p.title);
+ p.abstract=texText(p.abstract);
+ if(Array.isArray(p.authors))p.authors=p.authors.map(texText);
+ return p;
+}
 // Same deterministic model in the browser and in the private mail job.
 function graphPreferences(papers,feedback){
  const key=p=>p.url.replace(/v\d+$/,'');
@@ -11,7 +25,7 @@ function graphPreferences(papers,feedback){
  function features(p){
   const f=new Map();
   for(const [text,w] of [[p.title,4],[p.abstract||'',1]]){
-   const words=(text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').match(/[a-z]{3,}/g)||[])
+   const words=(texText(text).toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').match(/[a-z]{3,}/g)||[])
     .filter(t=>!stop.has(t)).map(t=>t.replace('colour','color').replace(/([^s])s$/,'$1'));
    const add=(t,a)=>f.set(t,(f.get(t)||0)+a);
    words.forEach((t,i)=>{
