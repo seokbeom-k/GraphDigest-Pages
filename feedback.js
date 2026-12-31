@@ -104,7 +104,7 @@ async function initFeedback(){
   };
   const code=new URL(location.href).searchParams.get('code');
   if(code){
-   history.replaceState({},'',location.pathname);
+   localStorage.removeItem('research.active.v1');history.replaceState({},'',location.pathname);
    const {error}=await client.auth.exchangeCodeForSession(code);
    if(error)throw error;
    const back=sessionStorage.getItem('gd.back');
@@ -121,6 +121,7 @@ async function initFeedback(){
    await client.auth.signOut({scope:'local'});
    feedbackNotice('Private sync is limited to the owner. This browser stays local.');return
   }
+  if(!protectSession(client,()=>location.replace(location.pathname))())return;
   await loadRemote();
  }catch{feedbackNotice('Private sync unavailable. This browser is in local mode.')}
 }
@@ -182,7 +183,7 @@ function refControl(p){
 }
 function initEditor(){
 editor=make('dialog','refeditor');
-editor.innerHTML='<form><h2>Reference paper</h2><label>Title<input name="title" required maxlength="1500"></label><label>Authors (optional, separate with semicolons)<input name="authors" maxlength="2000"></label><label>arXiv ID, DOI or HTTPS link (optional)<input name="url" maxlength="1000" placeholder="2606.29336"></label><label>Abstract (optional)<textarea name="abstract" rows="6" maxlength="30000"></textarea></label><small>Title and abstract guide recommendations. These details stay private.</small><div class="links"><button type="button">Cancel</button><button class="primary" type="submit">Save reference</button></div></form>';
+editor.innerHTML='<form><h2>Reference paper</h2><label>Title<input name="title" required maxlength="1500"></label><label>Authors (optional, separate with semicolons)<input name="authors" maxlength="2000"></label><label>arXiv ID, DOI or HTTPS link (optional)<input name="url" maxlength="1000" placeholder="2606.29336"></label><label>Abstract (optional)<textarea name="abstract" rows="6" maxlength="30000"></textarea></label><small>Title and abstract guide recommendations. References sync to your owner account. Cloud email settings in MathShelf control related titles. Use the local workspace for confidential material.</small><div class="links"><button type="button">Cancel</button><button class="primary" type="submit">Save reference</button></div></form>';
 document.body.append(editor);
 refForm=editor.querySelector('form');
 editor.querySelector('button').onclick=()=>editor.close();
@@ -287,4 +288,33 @@ function importPanel(){
  };
  note.id='import-result';
  return form
+}
+
+// Shared across the three owner tools. No tokens or manuscript text in the activity record.
+function protectSession(client,exit){
+ const name='research.active.v1',limit=30*60000;
+ let closing=false;
+ function check(touch=false){
+  if(closing)return;
+  const now=Date.now();
+  let last;
+  try{last=Number(localStorage.getItem(name))}catch{return}
+  if(last&&now-last>=limit){
+   closing=true;
+   document.documentElement.style.visibility='hidden';
+   client.auth.signOut({scope:'local'}).catch(()=>{}).finally(()=>{
+    localStorage.removeItem('gd.owner.v1');localStorage.removeItem(name);exit();
+   });
+  }else if(!last||touch&&now-last>5000)localStorage.setItem(name,String(now));
+ }
+ client.auth.onAuthStateChange((event)=>{
+  if(event==='SIGNED_OUT'&&!closing){closing=true;localStorage.removeItem(name);exit()}
+ });
+ for(const evt of ['pointerdown','keydown','wheel','touchstart'])addEventListener(evt,e=>{if(e.isTrusted)check(true)},{passive:true});
+ addEventListener('storage',e=>{if(e.key==='gd.owner.v1'&&!e.newValue&&!closing){closing=true;exit()}});
+ addEventListener('pageshow',e=>{if(e.persisted)exit();else check()});
+ document.addEventListener('visibilitychange',()=>check());
+ setInterval(()=>check(),15000);
+ check(true);
+ return ()=>{check();return !closing};
 }

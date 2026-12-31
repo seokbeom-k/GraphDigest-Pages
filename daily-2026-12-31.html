@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https://kjjjkhsdjfvbfdfikqzj.supabase.co; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -12,10 +13,10 @@
 <script defer src="archive.js"></script>
 <script defer src="supabase.js"></script>
 <script defer src="preferences.js?v=7"></script>
-<script defer src="feedback.js?v=7"></script>
+<script defer src="feedback.js?v=8"></script>
 <script defer src="reader.js?v=7"></script>
 </head>
-<body>
+<body spellcheck="false">
 <header><div class="wrap bar">
 <a class="brand" href="./"><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><path d="M6 13 25 5 34 26 14 35 6 13 34 26M14 35 25 5" stroke="currentColor" fill="none" stroke-width="2"/><g fill="currentColor"><circle cx="6" cy="13" r="5"/><circle cx="25" cy="5" r="5"/><circle cx="14" cy="35" r="5"/><circle cx="34" cy="26" r="5"/></g></svg>GraphDigest</a>
 <nav><button id="saved" aria-pressed="false">Saved <span>0</span></button><label class="archive">Archive &nbsp;⌄<select id="archive" aria-label="Browse previous editions"></select></label></nav>
