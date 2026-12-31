@@ -93,3 +93,14 @@ footer.wrap{padding:24px 0;border-top:1px solid var(--line);color:var(--sub);fon
 .links{flex-wrap:wrap}
 .links .reference-button{margin-left:auto;font-size:12px}
 #source[hidden]{display:none}
+.import-paper{background:#edf5f2;border:1px solid #cee3dc;border-radius:12px;padding:18px}
+.import-paper label{display:block;font-weight:650;color:var(--ink);margin-bottom:10px}
+.import-line{display:flex;gap:10px}
+.import-line input{background:white;border:1px solid #bbcfca;border-radius:7px;padding:10px 12px;font-size:16px}
+.import-line input:focus{outline:2px solid var(--green)}
+.import-help,.import-note{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.import-help{margin-top:10px}
+.import-note:not(:empty){color:var(--ink);padding:8px 0 0;font-weight:500}
+.import-paper button[type=button]{color:var(--green);font-weight:600;text-decoration:underline}
+.import-paper button:disabled{opacity:.6;cursor:progress}
+@media(max-width:560px){.import-line{flex-direction:column}.import-paper{padding:14px}}

@@ -217,8 +217,7 @@ function referenceView(){
   refPanel.append(make('p','',referenceError?'Could not load your list. Reload to retry.':'Sign in with the owner’s GitHub account to manage this private list.'));
   return
  }
- const btn=make('button','primary','+ Add paper');btn.onclick=()=>editReference();
- refPanel.append(btn,make('p','','Add a paper here or choose + Reference on a reading list. Similar titles and abstracts receive a boost.'));
+ refPanel.append(importPanel());
  const term=$('search').value.trim().toLowerCase();
  const rows=references.filter(({paper:p})=>[p.title,p.abstract,...p.authors].join(' ').toLowerCase().includes(term));
  $('count').textContent=rows.length+' '+(rows.length===1?'paper':'papers');
@@ -238,4 +237,48 @@ function referenceView(){
   if(p.url.startsWith('https://'))actions.append(link('Source ↗',p.url));
   actions.append(edit,remove);body.append(actions);item.append(body);$('papers').append(item)
  }
+}
+
+function importPanel(){
+ const form=make('form','import-paper');
+ form.innerHTML='<label for="paper-link">Add a reference from a link</label><div class="import-line"><input type="text" inputmode="url" autocomplete="off" spellcheck="false" required maxlength="1500" id="paper-link" placeholder="arXiv or journal URL, arXiv ID or DOI"><button type="submit" class="primary">Import paper</button></div><div class="import-note" role="status"></div><div class="import-help">We’ll look up the title, authors and abstract, then save the paper privately. <button type="button">Add manually</button></div>';
+ const input=form.querySelector('input'),submit=form.querySelector('[type=submit]'),note=form.querySelector('.import-note');
+ const manual=form.querySelector('[type=button]');
+ manual.onclick=()=>{editReference();refForm.elements.namedItem('url').value=input.value.trim()};
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const raw=input.value.trim();if(!raw||submit.disabled)return;
+  submit.disabled=true;manual.disabled=true;input.readOnly=true;
+  submit.textContent='Looking up…';note.textContent='Retrieving publication details…';
+  function show(text,p){
+   const panel=$('import-result')||note;
+   panel.textContent=text+' ';
+   if(p){
+    const edit=make('button','','Edit reference');
+    edit.type='button';edit.onclick=()=>editReference(p);panel.append(edit)
+   }
+  }
+  try{
+   const {data,error}=await client.functions.invoke('reference-lookup',{body:{link:raw}});
+   if(error){
+    const denied=[401,403].includes(error.context?.status);
+    show(denied?'Please sign in again with your GitHub account.':'Lookup failed. Try again or add the paper manually.');return
+   }
+   if(!data?.paper){
+    show(data?.error==='invalid'?'Check the link or paste the DOI.':'Could not identify the paper. Paste its DOI or add it manually.');return
+   }
+   const p=data.paper;
+   const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+   const duplicate=matchingRef(p)||references.find(r=>norm(r.paper.title)===norm(p.title));
+   if(duplicate){show('Already in References: '+duplicate.paper.title,duplicate);return}
+   submit.textContent='Saving…';
+   if(!await writeReference(p)){show('Not saved. Check the list before retrying.');return}
+   $('search').value='';render();
+   const missing=[!p.authors.length?'authors':'',!p.abstract?'abstract':''].filter(Boolean);
+   show('Added “'+p.title+'”.'+(missing.length?' The source did not supply the '+missing.join(' or ')+'. You can fill this in manually.':''),matchingRef(p))
+  }catch{show('Lookup failed. Try a DOI or add the paper manually.')}
+  finally{input.readOnly=false;submit.disabled=false;manual.disabled=false;submit.textContent='Import paper'}
+ };
+ note.id='import-result';
+ return form
 }
