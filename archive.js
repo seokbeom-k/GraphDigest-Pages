@@ -1,1 +1,1 @@
-window.editions=["daily-2027-01-01.html", "daily-2026-12-31.html"];
+window.editions=["daily-2027-01-02.html", "daily-2027-01-01.html", "daily-2026-12-31.html"];
